@@ -1,0 +1,1159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+
+<style>
+  /* ── Reset & Base ─────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --stone:     #1a1612;
+    --granite:   #2a2420;
+    --sandstone: #3d3530;
+    --dust:      #5c524a;
+    --parchment: #e8ddc8;
+    --cream:     #f5efe0;
+    --gold:      #c9992a;
+    --gold-light:#e8b84b;
+    --copper:    #b5651d;
+    --vermillion:#c0392b;
+    --saffron:   #e67e22;
+    --teal:      #1a7a6e;
+    --sky:       #2980b9;
+    --panel-bg:  rgba(26,22,18,0.97);
+    --border:    rgba(201,153,42,0.25);
+    --text:      #e8ddc8;
+    --text-muted:#a09070;
+    --radius:    6px;
+  }
+
+  html, body { height: 100%; overflow: hidden; background: var(--stone); }
+
+  body {
+    font-family: 'Crimson Pro', Georgia, serif;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ───────────────────────────────── */
+  #header {
+    background: linear-gradient(135deg, #0f0d0a 0%, #1a1612 40%, #221e18 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1000;
+  }
+
+  #header::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--gold), var(--copper), var(--gold), transparent);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo-icon {
+    font-size: 22px;
+    filter: drop-shadow(0 0 8px rgba(201,153,42,0.6));
+  }
+
+  .logo-text {
+    font-family: 'Cinzel', serif;
+    font-size: 20px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    background: linear-gradient(135deg, var(--gold-light), var(--copper));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .logo-sub {
+    font-family: 'Crimson Pro', serif;
+    font-size: 11px;
+    color: var(--text-muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-top: -2px;
+  }
+
+  #dataset-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .stat-pill {
+    background: rgba(201,153,42,0.1);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: 12px;
+    color: var(--gold-light);
+    display: none;
+  }
+
+  /* ── Layout ───────────────────────────────── */
+  #main {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ──────────────────────────────── */
+  #sidebar {
+    width: 300px;
+    background: var(--panel-bg);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: width 0.3s ease;
+  }
+
+  #sidebar.collapsed { width: 0; }
+
+  #sidebar-inner {
+    width: 300px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .sidebar-title {
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .sidebar-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  /* ── Upload Zone ──────────────────────────── */
+  #upload-zone {
+    margin: 16px;
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 24px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: rgba(201,153,42,0.03);
+  }
+
+  #upload-zone:hover, #upload-zone.drag-over {
+    border-color: var(--gold);
+    background: rgba(201,153,42,0.08);
+  }
+
+  #upload-zone .upload-icon { font-size: 28px; margin-bottom: 8px; }
+
+  #upload-zone .upload-text {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  #upload-zone .upload-text strong {
+    color: var(--gold-light);
+    display: block;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+
+  #file-input { display: none; }
+
+  /* ── Filters ──────────────────────────────── */
+  #filters-section {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 16px 16px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--sandstone) transparent;
+  }
+
+  #filters-section::-webkit-scrollbar { width: 4px; }
+  #filters-section::-webkit-scrollbar-track { background: transparent; }
+  #filters-section::-webkit-scrollbar-thumb { background: var(--sandstone); border-radius: 2px; }
+
+  .filter-group { margin-bottom: 16px; }
+
+  .filter-label {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .filter-clear {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    color: var(--text-muted);
+    cursor: pointer;
+    letter-spacing: 0;
+    text-transform: none;
+    transition: color 0.2s;
+  }
+  .filter-clear:hover { color: var(--vermillion); }
+
+  .filter-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .tag {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 11px;
+    cursor: pointer;
+    border: 1px solid rgba(201,153,42,0.2);
+    background: rgba(201,153,42,0.05);
+    color: var(--text-muted);
+    transition: all 0.15s;
+    user-select: none;
+    font-family: 'Crimson Pro', serif;
+    letter-spacing: 0.3px;
+  }
+
+  .tag:hover { border-color: var(--gold); color: var(--parchment); }
+
+  .tag.active {
+    background: var(--gold);
+    border-color: var(--gold);
+    color: var(--stone);
+    font-weight: 600;
+  }
+
+  /* Condition tag colors */
+  .tag[data-val="Ruined"].active,
+  .tag[data-val="Critically Endangered"].active { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .tag[data-val="Advanced Decay"].active { background: #e67e22; border-color: #e67e22; color: #fff; }
+  .tag[data-val="Dilapidated"].active { background: #f39c12; border-color: #f39c12; color: #fff; }
+  .tag[data-val="Neglected"].active { background: #d4ac0d; border-color: #d4ac0d; color: #fff; }
+  .tag[data-val="Buried"].active { background: #8e44ad; border-color: #8e44ad; color: #fff; }
+  .tag[data-val="Chola Mandala"].active { background: #c0392b; border-color: #c0392b; color: #fff; }
+  .tag[data-val="Thondaimandala"].active { background: #2980b9; border-color: #2980b9; color: #fff; }
+  .tag[data-val="Pallava Mandala"].active { background: #27ae60; border-color: #27ae60; color: #fff; }
+
+  /* ── Apply / Reset buttons ────────────────── */
+  .btn-row {
+    padding: 12px 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 9px;
+    border: none;
+    border-radius: var(--radius);
+    font-family: 'Cinzel', serif;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--gold), var(--copper));
+    color: var(--stone);
+    font-weight: 700;
+  }
+  .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .btn-secondary:hover { border-color: var(--gold); color: var(--parchment); }
+
+  /* ── Map area ─────────────────────────────── */
+  #map-container {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── Toolbar ──────────────────────────────── */
+  #toolbar {
+    background: rgba(26,22,18,0.95);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-shrink: 0;
+    backdrop-filter: blur(8px);
+  }
+
+  .tool-btn {
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Crimson Pro', serif;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .tool-btn:hover { border-color: var(--gold); color: var(--parchment); }
+  .tool-btn.active { background: var(--gold); border-color: var(--gold); color: var(--stone); font-weight: 600; }
+
+  #result-count {
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  #result-count span { color: var(--gold-light); font-weight: 500; }
+
+  .export-btn {
+    padding: 5px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    cursor: pointer;
+    border: 1px solid rgba(39,174,96,0.4);
+    background: rgba(39,174,96,0.08);
+    color: #2ecc71;
+    font-family: 'Crimson Pro', serif;
+    transition: all 0.15s;
+  }
+  .export-btn:hover { background: rgba(39,174,96,0.2); }
+
+  /* ── Map ──────────────────────────────────── */
+  #map { flex: 1; }
+
+  /* ── Stats panel ──────────────────────────── */
+  #stats-panel {
+    position: absolute;
+    right: 16px;
+    top: 70px;
+    width: 220px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    z-index: 500;
+    display: none;
+    backdrop-filter: blur(12px);
+  }
+
+  .stats-title {
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+
+  .stat-label { color: var(--text-muted); }
+  .stat-value { color: var(--parchment); font-family: 'JetBrains Mono', monospace; }
+
+  .bar-wrap { margin-top: 10px; }
+  .bar-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+  }
+
+  .bar-track {
+    height: 4px;
+    background: var(--sandstone);
+    border-radius: 2px;
+    margin-bottom: 6px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.5s ease;
+  }
+
+  /* ── Popup styles ─────────────────────────── */
+  .leaflet-popup-content-wrapper {
+    background: #1e1a16 !important;
+    border: 1px solid rgba(201,153,42,0.3) !important;
+    border-radius: 8px !important;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important;
+  }
+  .leaflet-popup-tip { background: #1e1a16 !important; }
+  .leaflet-popup-content { margin: 0 !important; }
+
+  .popup-inner {
+    font-family: 'Crimson Pro', serif;
+    padding: 14px 16px;
+    max-width: 280px;
+  }
+
+  .popup-title {
+    font-family: 'Cinzel', serif;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--gold-light);
+    margin-bottom: 10px;
+    line-height: 1.3;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+
+  .popup-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 5px;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .popup-key { color: var(--text-muted); min-width: 70px; flex-shrink: 0; }
+  .popup-val { color: var(--parchment); }
+
+  .popup-cond {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .popup-desc {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.6;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    font-style: italic;
+    max-height: 80px;
+    overflow-y: auto;
+  }
+
+  /* ── Legend ───────────────────────────────── */
+  #legend {
+    position: absolute;
+    bottom: 24px;
+    left: 16px;
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+    z-index: 500;
+    font-size: 11px;
+    display: none;
+    backdrop-filter: blur(12px);
+  }
+
+  .legend-title {
+    font-family: 'Cinzel', serif;
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+    color: var(--text-muted);
+  }
+
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── Upload State ─────────────────────────── */
+  #loading-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,8,6,0.85);
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    backdrop-filter: blur(4px);
+  }
+
+  #loading-overlay.active { display: flex; }
+
+  .loading-icon { font-size: 40px; animation: pulse 1.5s ease infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.1);opacity:0.7} }
+
+  .loading-text {
+    font-family: 'Cinzel', serif;
+    letter-spacing: 3px;
+    color: var(--gold-light);
+    font-size: 14px;
+  }
+
+  /* ── Toast ────────────────────────────────── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--granite);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    font-size: 13px;
+    color: var(--parchment);
+    z-index: 9999;
+    transform: translateY(20px);
+    opacity: 0;
+    transition: all 0.3s;
+    pointer-events: none;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ── No data state ────────────────────────── */
+  #no-data {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .no-data-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.4; }
+
+  .no-data-text {
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    letter-spacing: 3px;
+    color: var(--text-muted);
+    text-align: center;
+    opacity: 0.6;
+  }
+
+  .no-data-sub {
+    font-size: 13px;
+    color: var(--text-muted);
+    opacity: 0.4;
+    margin-top: 6px;
+    font-style: italic;
+  }
+
+  /* ── Grid view ────────────────────────────── */
+  #grid-panel {
+    position: absolute;
+    inset: 0;
+    background: var(--stone);
+    z-index: 400;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #grid-panel.visible { display: flex; }
+
+  #grid-toolbar {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--panel-bg);
+    flex-shrink: 0;
+  }
+
+  #grid-search {
+    flex: 1;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 12px;
+    color: var(--parchment);
+    font-family: 'Crimson Pro', serif;
+    font-size: 13px;
+    outline: none;
+  }
+  #grid-search:focus { border-color: var(--gold); }
+  #grid-search::placeholder { color: var(--text-muted); }
+
+  #grid-table-wrap {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--sandstone) transparent;
+  }
+
+  #grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.5px;
+  }
+
+  #grid-table th {
+    position: sticky;
+    top: 0;
+    background: var(--granite);
+    color: var(--gold);
+    font-family: 'Cinzel', serif;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  #grid-table th:hover { color: var(--gold-light); }
+
+  #grid-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(201,153,42,0.08);
+    color: var(--text-muted);
+    vertical-align: top;
+  }
+
+  #grid-table tr:hover td { background: rgba(201,153,42,0.05); color: var(--parchment); }
+
+  .cond-badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 10px;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Clusters */
+  .marker-cluster-small,
+  .marker-cluster-medium,
+  .marker-cluster-large {
+    background: rgba(201,153,42,0.2) !important;
+  }
+  .marker-cluster-small div,
+  .marker-cluster-medium div,
+  .marker-cluster-large div {
+    background: rgba(201,153,42,0.6) !important;
+    color: #1a1612 !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-weight: 700 !important;
+    font-size: 11px !important;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- Loading -->
+<div id="loading-overlay">
+  <div class="loading-text">PROCESSING  DATA</div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Header -->
+<div id="header">
+  <div class="logo">
+    <span class="logo-icon">🛕</span>
+    <div>
+      <div class="logo-text">Narada Grid</div>
+    </div>
+  </div>
+  <div id="dataset-info">
+    <span id="pill-total" class="stat-pill"></span>
+    <span id="pill-locations" class="stat-pill"></span>
+    <span id="pill-file" class="stat-pill"></span>
+  </div>
+</div>
+
+<!-- Main -->
+<div id="main">
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div id="sidebar-inner">
+      <div class="sidebar-header">
+        <div class="sidebar-title">Data & Filters</div>
+        <div class="sidebar-sub">Upload CSV · Explore · Export</div>
+      </div>
+
+      <!-- Upload -->
+      <div id="upload-zone" onclick="document.getElementById('file-input').click()">
+        <input type="file" id="file-input" accept=".csv">
+        <div class="upload-icon">📂</div>
+        <div class="upload-text">
+          <strong>Upload Temple CSV</strong>
+          Drop file here or click to browse.<br>
+          Columns auto-detected.
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div id="filters-section">
+        <div id="filter-container">
+          <div style="text-align:center;color:var(--text-muted);font-size:12px;padding:24px 0;font-style:italic">
+            Upload a CSV to enable filters
+          </div>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="resetFilters()">Reset</button>
+        <button class="btn btn-primary" onclick="applyFilters()">Apply Filters</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Map Container -->
+  <div id="map-container" style="position:relative">
+
+    <!-- No data state -->
+    <div id="no-data">
+      <div class="no-data-icon">🗺️</div>
+      <div class="no-data-text">AWAITING DATA</div>
+      <div class="no-data-sub">Upload a CSV file to begin</div>
+    </div>
+
+    <!-- Toolbar -->
+    <div id="toolbar">
+      <button class="tool-btn active" id="btn-cluster" onclick="setView('cluster')">⬤ Cluster</button>
+      <button class="tool-btn" id="btn-region" onclick="setView('region')">◈ By Region</button>
+      <button class="tool-btn" id="btn-condition" onclick="setView('condition')">◉ By Condition</button>
+      <button class="tool-btn" id="btn-grid" onclick="toggleGrid()">☰ Table View</button>
+      <button class="tool-btn" id="btn-stats" onclick="toggleStats()">📊 Stats</button>
+      <button class="export-btn" onclick="exportCSV()">⬇ Export CSV</button>
+      <div id="result-count">— temples</div>
+    </div>
+
+    <!-- Map -->
+    <div id="map"></div>
+
+    <!-- Legend -->
+    <div id="legend">
+      <div class="legend-title">Condition</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#c0392b"></div>Critically Endangered / Ruined</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#e67e22"></div>Advanced Decay</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#f39c12"></div>Dilapidated</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#f1c40f"></div>Neglected</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#8e44ad"></div>Buried</div>
+      <div class="legend-row"><div class="legend-dot" style="background:#95a5a6"></div>Unknown</div>
+    </div>
+
+    <!-- Stats Panel -->
+    <div id="stats-panel">
+      <div class="stats-title">📊 Current View</div>
+      <div id="stats-content"></div>
+    </div>
+
+    <!-- Grid View -->
+    <div id="grid-panel">
+      <div id="grid-toolbar">
+        <input type="text" id="grid-search" placeholder="Search temples..." oninput="filterTable()">
+        <button class="tool-btn" onclick="toggleGrid()">✕ Close</button>
+      </div>
+      <div id="grid-table-wrap">
+        <table id="grid-table">
+          <thead id="grid-head"></thead>
+          <tbody id="grid-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let map, clusterGroup, allRecords = [], activeFilters = {}, currentView = 'cluster';
+let statsVisible = false, gridVisible = false;
+const COLS_SHOW = ['Temple Name','Region','Location','Era','Condition','Primary Threat','Deity'];
+
+const CONDITION_COLOR = {
+  'Ruined':'#e74c3c','Critically Endangered':'#c0392b','Advanced Decay':'#e67e22',
+  'Dilapidated':'#f39c12','Neglected':'#f1c40f','Buried':'#8e44ad',
+  'Endangered':'#e74c3c','Buried/Sand Ingress':'#8e44ad','Structural Cracks':'#e67e22',
+  'Ruined Vimana':'#e74c3c','Foundations Only':'#c0392b','Structural Distress':'#e67e22',
+};
+const REGION_COLOR = {
+  'Chola Mandala':'#e74c3c','Thondaimandala':'#3498db','Pallava Mandala':'#27ae60',
+};
+
+// ── Map Init ──────────────────────────────────────────────────────────────────
+map = L.map('map', { zoomControl: true, attributionControl: false }).setView([11.5, 79.2], 8);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  maxZoom: 18,
+}).addTo(map);
+
+L.control.attribution({ prefix: '' }).addTo(map);
+clusterGroup = L.markerClusterGroup({ maxClusterRadius: 45, disableClusteringAtZoom: 12 });
+map.addLayer(clusterGroup);
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+const uploadZone = document.getElementById('upload-zone');
+const fileInput  = document.getElementById('file-input');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleUpload(file);
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleUpload(e.target.files[0]);
+});
+
+function handleUpload(file) {
+  if (!file.name.endsWith('.csv')) { toast('Please upload a CSV file', 'error'); return; }
+  showLoading(true);
+  const fd = new FormData();
+  fd.append('file', file);
+  fetch('/api/upload', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { toast(data.error, 'error'); showLoading(false); return; }
+      buildFilters(data.filters);
+      updatePills(data.rows, data.filters, file.name);
+      uploadZone.innerHTML = `<div class="upload-icon">✅</div><div class="upload-text"><strong>${file.name}</strong>${data.rows} temples loaded</div>`;
+      document.getElementById('no-data').style.display = 'none';
+      document.getElementById('legend').style.display = 'block';
+      loadMap({});
+    })
+    .catch(() => { toast('Upload failed', 'error'); showLoading(false); });
+}
+
+function updatePills(rows, filters, fname) {
+  const locs = filters['Location'] ? filters['Location'].length : '?';
+  show('pill-total', `🛕 ${rows} temples`);
+  show('pill-locations', `📍 ${locs} locations`);
+  show('pill-file', `📂 ${fname}`);
+  function show(id, txt) {
+    const el = document.getElementById(id);
+    el.textContent = txt;
+    el.style.display = 'block';
+  }
+}
+
+// ── Filters ───────────────────────────────────────────────────────────────────
+function buildFilters(filters) {
+  const container = document.getElementById('filter-container');
+  container.innerHTML = '';
+  const order = ['Region','Condition','Era','Deity','Primary Threat','Location'];
+  order.forEach(col => {
+    if (!filters[col]) return;
+    const group = document.createElement('div');
+    group.className = 'filter-group';
+    group.innerHTML = `
+      <div class="filter-label">
+        ${col}
+        <span class="filter-clear" onclick="clearFilter('${col}')">clear</span>
+      </div>
+      <div class="filter-tags" id="tags-${col.replace(/\s/g,'_')}">
+        ${filters[col].map(v => `<div class="tag" data-col="${col}" data-val="${v}" onclick="toggleTag(this)">${v}</div>`).join('')}
+      </div>
+    `;
+    container.appendChild(group);
+  });
+}
+
+function toggleTag(el) {
+  el.classList.toggle('active');
+}
+
+function clearFilter(col) {
+  const id = 'tags-' + col.replace(/\s/g,'_');
+  document.querySelectorAll(`#${id} .tag`).forEach(t => t.classList.remove('active'));
+}
+
+function getActiveFilters() {
+  const filters = {};
+  document.querySelectorAll('.tag.active').forEach(t => {
+    const col = t.dataset.col;
+    if (!filters[col]) filters[col] = [];
+    filters[col].push(t.dataset.val);
+  });
+  return filters;
+}
+
+function applyFilters() {
+  activeFilters = getActiveFilters();
+  loadMap(activeFilters);
+}
+
+function resetFilters() {
+  document.querySelectorAll('.tag.active').forEach(t => t.classList.remove('active'));
+  activeFilters = {};
+  loadMap({});
+}
+
+// ── Load Map ──────────────────────────────────────────────────────────────────
+function loadMap(filters) {
+  showLoading(true);
+  fetch('/api/data', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(filters)
+  })
+  .then(r => r.json())
+  .then(data => {
+    allRecords = data.records || [];
+    renderMarkers(allRecords, currentView);
+    updateResultCount(allRecords.length);
+    updateStats(data.stats);
+    renderGrid(allRecords);
+    showLoading(false);
+  })
+  .catch(() => { toast('Failed to load data', 'error'); showLoading(false); });
+}
+
+// ── Markers ───────────────────────────────────────────────────────────────────
+function renderMarkers(records, view) {
+  clusterGroup.clearLayers();
+  records.forEach(rec => {
+    const lat = rec._lat, lon = rec._lon;
+    if (!lat || !lon) return;
+    const color = view === 'region'
+      ? (REGION_COLOR[rec['Region']] || '#95a5a6')
+      : (CONDITION_COLOR[rec['Condition']] || '#95a5a6');
+
+    const marker = L.circleMarker([lat, lon], {
+      radius: 6,
+      fillColor: color,
+      color: '#000',
+      weight: 0.5,
+      fillOpacity: 0.85,
+    });
+
+    marker.bindPopup(buildPopup(rec), { maxWidth: 300 });
+    marker.bindTooltip(
+      `<span style="font-family:'Crimson Pro',serif;font-size:12px">${rec['Temple Name'] || 'Temple'}</span>`,
+      { direction: 'top', offset: [0, -6] }
+    );
+    clusterGroup.addLayer(marker);
+  });
+}
+
+function buildPopup(rec) {
+  const cond  = rec['Condition'] || '';
+  const color = CONDITION_COLOR[cond] || '#95a5a6';
+  const desc  = (rec['Description'] || '').substring(0, 250) + (rec['Description']?.length > 250 ? '...' : '');
+
+  return `<div class="popup-inner">
+    <div class="popup-title">🛕 ${rec['Temple Name'] || 'Unknown Temple'}</div>
+    <div class="popup-row"><span class="popup-key">📍 Location</span><span class="popup-val">${rec['Location'] || '—'}</span></div>
+    <div class="popup-row"><span class="popup-key">🏛 Region</span><span class="popup-val">${rec['Region'] || '—'}</span></div>
+    <div class="popup-row"><span class="popup-key">⏳ Era</span><span class="popup-val">${rec['Era'] || '—'}</span></div>
+    <div class="popup-row"><span class="popup-key">🔱 Deity</span><span class="popup-val">${rec['Deity'] || '—'}</span></div>
+    <div class="popup-row"><span class="popup-key">⚠️ Condition</span>
+      <span class="popup-cond" style="background:${color}22;color:${color};border:1px solid ${color}44">${cond}</span>
+    </div>
+    <div class="popup-row"><span class="popup-key">🔥 Threat</span><span class="popup-val">${rec['Primary Threat'] || '—'}</span></div>
+    ${desc ? `<div class="popup-desc">${desc}</div>` : ''}
+  </div>`;
+}
+
+// ── View modes ─────────────────────────────────────────────────────────────────
+function setView(view) {
+  currentView = view;
+  ['cluster','region','condition'].forEach(v => {
+    document.getElementById('btn-'+v).classList.toggle('active', v === view);
+  });
+  if (allRecords.length) renderMarkers(allRecords, view);
+}
+
+// ── Grid ──────────────────────────────────────────────────────────────────────
+function toggleGrid() {
+  gridVisible = !gridVisible;
+  document.getElementById('grid-panel').classList.toggle('visible', gridVisible);
+  document.getElementById('btn-grid').classList.toggle('active', gridVisible);
+}
+
+function renderGrid(records) {
+  const cols = COLS_SHOW;
+  const thead = document.getElementById('grid-head');
+  const tbody = document.getElementById('grid-body');
+  thead.innerHTML = '<tr>' + cols.map(c => `<th onclick="sortTable('${c}')">${c} ↕</th>`).join('') + '</tr>';
+  renderGridRows(records, cols);
+}
+
+function renderGridRows(records, cols) {
+  const tbody = document.getElementById('grid-body');
+  tbody.innerHTML = records.slice(0, 500).map(rec => {
+    return '<tr>' + cols.map(c => {
+      const val = rec[c] || '—';
+      if (c === 'Condition') {
+        const color = CONDITION_COLOR[val] || '#95a5a6';
+        return `<td><span class="cond-badge" style="background:${color}22;color:${color};border:1px solid ${color}44">${val}</span></td>`;
+      }
+      return `<td>${val}</td>`;
+    }).join('') + '</tr>';
+  }).join('');
+}
+
+function filterTable() {
+  const q = document.getElementById('grid-search').value.toLowerCase();
+  const filtered = allRecords.filter(r =>
+    COLS_SHOW.some(c => (r[c] || '').toLowerCase().includes(q))
+  );
+  renderGridRows(filtered, COLS_SHOW);
+}
+
+let sortCol = '', sortAsc = true;
+function sortTable(col) {
+  if (sortCol === col) sortAsc = !sortAsc;
+  else { sortCol = col; sortAsc = true; }
+  const sorted = [...allRecords].sort((a, b) => {
+    const av = (a[col] || '').toLowerCase(), bv = (b[col] || '').toLowerCase();
+    return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+  });
+  renderGridRows(sorted, COLS_SHOW);
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function toggleStats() {
+  statsVisible = !statsVisible;
+  document.getElementById('stats-panel').style.display = statsVisible ? 'block' : 'none';
+  document.getElementById('btn-stats').classList.toggle('active', statsVisible);
+}
+
+function updateStats(stats) {
+  if (!stats) return;
+  const container = document.getElementById('stats-content');
+  const total = stats.total || 0;
+
+  let html = `<div class="stat-row"><span class="stat-label">Total</span><span class="stat-value">${total}</span></div>`;
+
+  if (stats['Region']) {
+    html += '<div class="bar-wrap">';
+    Object.entries(stats['Region']).forEach(([k, v]) => {
+      const pct = Math.round((v / total) * 100);
+      const col = REGION_COLOR[k] || '#95a5a6';
+      html += `<div class="bar-label"><span style="color:${col}">${k}</span><span>${v}</span></div>
+               <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>`;
+    });
+    html += '</div>';
+  }
+
+  if (stats['Condition']) {
+    html += '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><div class="bar-wrap">';
+    const top5 = Object.entries(stats['Condition']).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    top5.forEach(([k, v]) => {
+      const pct = Math.round((v / total) * 100);
+      const col = CONDITION_COLOR[k] || '#95a5a6';
+      html += `<div class="bar-label"><span style="color:${col};font-size:10px">${k}</span><span>${v}</span></div>
+               <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${col}"></div></div>`;
+    });
+    html += '</div></div>';
+  }
+
+  container.innerHTML = html;
+}
+
+function updateResultCount(n) {
+  document.getElementById('result-count').innerHTML = `<span>${n.toLocaleString()}</span> temples shown`;
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportCSV() {
+  fetch('/api/export', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(activeFilters)
+  })
+  .then(r => r.blob())
+  .then(blob => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'filtered_temples.csv';
+    a.click(); URL.revokeObjectURL(url);
+    toast('Export ready!');
+  });
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function showLoading(show) {
+  document.getElementById('loading-overlay').classList.toggle('active', show);
+}
+
+function toast(msg, type) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = type === 'error' ? '#e74c3c' : 'var(--border)';
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
