@@ -195,7 +195,8 @@ def export():
 
 
 if __name__ == '__main__':
-    print("\n  Narada Grod active!")
+    port = int(os.environ.get('PORT', 5000))
+    print("\n  Narada Grid active!")
     print("  ─────────────────────────────────────")
-    print("  Open: http://localhost:5000\n")
-    app.run(debug=True, port=5000)
+    print(f"  Open: http://localhost:{port}\n")
+    app.run(host='0.0.0.0', port=port, debug=True)
